@@ -51,6 +51,9 @@ jobs:
       - name: Install web dependencies
         run: npm install
 
+      - name: Type-check MotoHUD
+        run: npm run lint
+
       - name: Build MotoHUD web app
         run: npm run build
 
