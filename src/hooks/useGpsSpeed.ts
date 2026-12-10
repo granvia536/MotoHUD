@@ -56,7 +56,7 @@ export function useGpsSpeed(): GpsTelemetry {
 
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
-  const userWantedWakeLockRef = useRef(true);
+  const userWantedWakeLockRef = useRef(false);
   const wakeLockSupported =
     typeof navigator !== 'undefined' && 'wakeLock' in navigator;
 
@@ -104,9 +104,6 @@ export function useGpsSpeed(): GpsTelemetry {
 
   useEffect(() => {
     if (!wakeLockSupported) return;
-    if (userWantedWakeLockRef.current) {
-      void acquireWakeLock();
-    }
 
     const handleVisibility = () => {
       if (
