@@ -116,12 +116,10 @@ public class MotoHudLocationService extends Service implements LocationListener 
         boolean coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
             == PackageManager.PERMISSION_GRANTED;
 
-        if (!fine && !coarse) {
-            return false;
-        }
+        if (!fine && !coarse) return false;
 
-        boolean requestedAny = false;
-
+        // Register exactly one provider. Running GPS, fused and network
+        // providers together creates duplicate fixes and unnecessary work.
         if (fine) {
             try {
                 if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
@@ -135,50 +133,36 @@ public class MotoHudLocationService extends Service implements LocationListener 
                         0.5f,
                         this
                     );
-                    requestedAny = true;
+                    return true;
                 }
             } catch (Exception ignored) { }
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            try {
-                if (locationManager.hasProvider(LocationManager.FUSED_PROVIDER)) {
-                    locationManager.requestLocationUpdates(
-                        LocationManager.FUSED_PROVIDER,
-                        1500L,
-                        0.5f,
-                        this
-                    );
-                    requestedAny = true;
-                }
-            } catch (Exception ignored) { }
-        }
-
+        // Fall back to the network provider when satellite GPS is unavailable.
         try {
             if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 locationManager.requestLocationUpdates(
                     LocationManager.NETWORK_PROVIDER,
-                    3000L,
+                    2500L,
                     1f,
                     this
                 );
-                requestedAny = true;
+                return true;
             }
         } catch (Exception ignored) { }
 
-        if (!requestedAny) {
-            try {
-                locationManager.requestLocationUpdates(
-                    LocationManager.PASSIVE_PROVIDER,
-                    3000L,
-                    1f,
-                    this
-                );
-                requestedAny = true;
-            } catch (Exception ignored) { }
+        // Passive updates consume no independent location requests.
+        try {
+            locationManager.requestLocationUpdates(
+                LocationManager.PASSIVE_PROVIDER,
+                3000L,
+                1f,
+                this
+            );
+            return true;
+        } catch (Exception ignored) {
+            return false;
         }
-
-        return requestedAny;
     }
 
     @Override
@@ -224,7 +208,7 @@ public class MotoHudLocationService extends Service implements LocationListener 
 
     @Override
     public void onProviderEnabled(String provider) {
-        requestGpsUpdates();
+        // The active provider listener resumes automatically when re-enabled.
     }
 
     @Override
