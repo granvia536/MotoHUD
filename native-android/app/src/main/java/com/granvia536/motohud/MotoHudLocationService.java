@@ -38,12 +38,24 @@ public class MotoHudLocationService extends Service implements LocationListener 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (!hasAnyLocationPermission()) {
-            stopSelf();
+            stopSelf(startId);
             return START_NOT_STICKY;
         }
-        startTrackingForeground();
-        requestGpsUpdates();
-        return START_STICKY;
+
+        // Android can reject a location foreground service start. Never
+        // continue registering GPS updates unless foreground mode succeeded.
+        if (!startTrackingForeground()) {
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
+
+        if (!requestGpsUpdates()) {
+            stopForeground(true);
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
+
+        return START_NOT_STICKY;
     }
 
     private boolean hasAnyLocationPermission() {
@@ -54,7 +66,7 @@ public class MotoHudLocationService extends Service implements LocationListener 
         return fine || coarse;
     }
 
-    private void startTrackingForeground() {
+    private boolean startTrackingForeground() {
         Intent openApp = new Intent(this, MainActivity.class);
         openApp.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pendingIntent = PendingIntent.getActivity(
@@ -84,9 +96,8 @@ public class MotoHudLocationService extends Service implements LocationListener 
             } else {
                 startForeground(NOTIFICATION_ID, notification);
             }
-        } catch (SecurityException error) {
-            stopSelf();
-            return;
+        } catch (RuntimeException error) {
+            return false;
         }
 
         getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -94,10 +105,11 @@ public class MotoHudLocationService extends Service implements LocationListener 
             .putBoolean("tracking", true)
             .apply();
         MotoHudWidgetProvider.updateAll(this);
+        return true;
     }
 
-    private void requestGpsUpdates() {
-        if (locationManager == null) return;
+    private boolean requestGpsUpdates() {
+        if (locationManager == null) return false;
 
         boolean fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
             == PackageManager.PERMISSION_GRANTED;
@@ -105,8 +117,7 @@ public class MotoHudLocationService extends Service implements LocationListener 
             == PackageManager.PERMISSION_GRANTED;
 
         if (!fine && !coarse) {
-            stopSelf();
-            return;
+            return false;
         }
 
         boolean requestedAny = false;
@@ -120,8 +131,8 @@ public class MotoHudLocationService extends Service implements LocationListener 
                     }
                     locationManager.requestLocationUpdates(
                         LocationManager.GPS_PROVIDER,
-                        500L,
-                        0f,
+                        1000L,
+                        0.5f,
                         this
                     );
                     requestedAny = true;
@@ -134,8 +145,8 @@ public class MotoHudLocationService extends Service implements LocationListener 
                 if (locationManager.hasProvider(LocationManager.FUSED_PROVIDER)) {
                     locationManager.requestLocationUpdates(
                         LocationManager.FUSED_PROVIDER,
-                        1000L,
-                        0f,
+                        1500L,
+                        0.5f,
                         this
                     );
                     requestedAny = true;
@@ -147,8 +158,8 @@ public class MotoHudLocationService extends Service implements LocationListener 
             if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 locationManager.requestLocationUpdates(
                     LocationManager.NETWORK_PROVIDER,
-                    2000L,
-                    0f,
+                    3000L,
+                    1f,
                     this
                 );
                 requestedAny = true;
@@ -159,12 +170,15 @@ public class MotoHudLocationService extends Service implements LocationListener 
             try {
                 locationManager.requestLocationUpdates(
                     LocationManager.PASSIVE_PROVIDER,
-                    1000L,
-                    0f,
+                    3000L,
+                    1f,
                     this
                 );
+                requestedAny = true;
             } catch (Exception ignored) { }
         }
+
+        return requestedAny;
     }
 
     @Override
