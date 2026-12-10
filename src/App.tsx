@@ -125,15 +125,15 @@ export default function App() {
             : 'GPS Active'
         }`;
       case 'requesting':
-        return `Acquiring GPS…${camTag}`;
+        return `Acquiring GPS…`;
       case 'timeout':
-        return `Searching Satellites…${camTag}`;
+        return `Searching Satellites…`;
       case 'denied':
-        return `GPS Denied${camTag}`;
+        return `GPS Denied`;
       case 'unavailable':
-        return `GPS Unavailable${camTag}`;
+        return `GPS Unavailable`;
       case 'unsupported':
-        return `No GPS Hardware${camTag}`;
+        return `No GPS Hardware`;
     }
   })();
 
